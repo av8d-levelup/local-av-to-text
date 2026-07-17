@@ -289,6 +289,54 @@ def mode_summary(preset):
         open_folder(outdir)
 
 
+# ---------- 規格自檢 ----------
+def get_ram_gb():
+    try:
+        if sys.platform.startswith("win"):
+            import ctypes
+
+            class _MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong),
+                            ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong),
+                            ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong),
+                            ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong),
+                            ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            m = _MS()
+            m.dwLength = ctypes.sizeof(_MS)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+            return m.ullTotalPhys / (1024 ** 3)
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1024 ** 3)
+    except Exception:
+        return 0.0
+
+
+def check_system():
+    print("🔎 規格自檢")
+    ram = get_ram_gb()
+    if ram >= 16:
+        note = "✅ 充足（turbo + qwen2.5:7b 都 OK）"
+    elif ram >= 8:
+        note = "✅ 夠用（轉文字順；摘要建議 qwen2.5:3b）"
+    elif ram > 0:
+        note = "⚠️ 偏低 → 轉文字把 MODEL 改 small/medium；摘要用 qwen2.5:3b"
+    else:
+        note = ""
+    if ram > 0:
+        print(f"   記憶體：約 {ram:.0f} GB　{note}")
+    tools = ["whisper", "ffmpeg", "yt-dlp", "ollama", "opencc"]
+    marks = "  ".join(f"{'✅' if shutil.which(t) else '❌'} {t}" for t in tools)
+    print(f"   工具：{marks}")
+    if shutil.which("whisper") is None or shutil.which("ffmpeg") is None:
+        print("   ❗ whisper / ffmpeg 是必裝，缺了請先跑「一鍵安裝」或看《安裝說明》。")
+    if shutil.which("ollama") is None:
+        print("   ℹ️ 沒裝 Ollama → 選項 4（摘要）不可用；1/2/3 轉文字不受影響。")
+    print()
+
+
 # ---------- 主選單 ----------
 def main():
     preset = clean(sys.argv[1]) if len(sys.argv) > 1 else ""
@@ -296,6 +344,7 @@ def main():
     print("=" * 48)
     print("       影音轉文字工具   🎬🎙️ → 📝")
     print("=" * 48)
+    check_system()
 
     if preset:
         e = ext_of(preset)
