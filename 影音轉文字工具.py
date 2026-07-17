@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+影音轉文字工具（選單版）
+  1) 影片 → 逐字稿 +（可選）背景音樂              ← 做內容用
+  2) 語音/音訊 → 純逐字稿（各種副檔名都吃）         ← 只要文字稿
+  3) 批次：整個資料夾的音訊/影片一次全轉逐字稿
+  4) 逐字稿/語音/影片 → 摘要 summary（本地 LLM，資料不外流）
+跨平台（Mac / Windows 行為一致）
+
+支援的音訊副檔名：mp3 / m4a / wav / aac / flac / ogg / opus / wma / aiff / alac
+支援的影片副檔名：mp4 / mov / mkv / avi / webm / m4v / flv / wmv / mpg / ts / 3gp
+（其實只要 ffmpeg 讀得到的都行，whisper 會自動處理）
+"""
+import os
+import sys
+import glob
+import random
+import shutil
+import subprocess
+
+# ============ 設定區（可自行修改）============
+MODEL = "turbo"              # 轉文字模型：turbo(推薦) / medium / small / large-v3
+LANG = "zh"                  # 語言：zh 中文 / en 英文
+OUTPUT_FORMAT = "srt"        # 輸出：srt(字幕) / txt(純文字) / vtt / all
+MUSIC_VOLUME = "0.15"        # 背景音樂音量 0~1（蓋在原聲底下）
+SUMMARY_MODEL = "qwen2.5:7b" # 摘要用的本地 LLM（需先裝 Ollama 並 pull 這個模型）
+# ============================================
+
+AUDIO_EXTS = ("mp3", "m4a", "wav", "aac", "flac", "ogg", "opus",
+              "wma", "aiff", "aif", "alac")
+VIDEO_EXTS = ("mp4", "mov", "mkv", "avi", "webm", "m4v", "flv",
+              "wmv", "mpg", "mpeg", "ts", "3gp")
+TEXT_EXTS = ("txt", "srt", "vtt")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MUSIC_DIR = os.path.join(HERE, "music")
+
+
+# ---------- 小工具 ----------
+def need(tool, tip=""):
+    if shutil.which(tool) is None:
+        print(f"\n❌ 找不到「{tool}」。{tip or '請先看《安裝說明_Mac與Windows.md》裝好。'}")
+        input("按 Enter 關閉…")
+        sys.exit(1)
+
+
+def clean(s):
+    return s.strip().strip('"').strip("'").strip()
+
+
+def ext_of(p):
+    return os.path.splitext(p)[1].lower().lstrip(".")
+
+
+def ask(msg):
+    return clean(input(msg))
+
+
+def open_folder(p):
+    try:
+        if sys.platform == "darwin":
+            subprocess.run(["open", p])
+        elif sys.platform.startswith("win"):
+            os.startfile(p)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
+def outdir_for(path):
+    base = os.path.splitext(os.path.basename(path))[0]
+    return os.path.join(HERE, f"輸出_{base}")
+
+
+def base_of(path):
+    return os.path.splitext(os.path.basename(path))[0]
+
+
+def download_if_url(inp):
+    if inp.lower().startswith("http"):
+        need("yt-dlp")
+        print("🌐 下載中…（只處理你自己的、或有授權的影片！）")
+        subprocess.run(
+            ["yt-dlp", "-o", os.path.join(HERE, "下載影片.%(ext)s"), inp], check=True
+        )
+        got = sorted(glob.glob(os.path.join(HERE, "下載影片.*")), key=os.path.getmtime)
+        return got[-1]
+    return inp
+
+
+# ---------- 核心步驟 ----------
+def transcribe(path, outdir, fmt=None):
+    os.makedirs(outdir, exist_ok=True)
+    print(f"\n📝 轉逐字稿：{os.path.basename(path)}（第一次會下載模型，請耐心等）")
+    subprocess.run(
+        [
+            "whisper", path,
+            "--model", MODEL,
+            "--language", LANG,
+            "--initial_prompt", "以下是繁體中文的內容。",
+            "--output_format", fmt or OUTPUT_FORMAT,
+            "--output_dir", outdir,
+        ],
+        check=True,
+    )
+    if shutil.which("opencc"):  # 有裝就自動簡轉繁
+        for f in glob.glob(os.path.join(outdir, "*")):
+            if ext_of(f) in TEXT_EXTS:
+                subprocess.run(["opencc", "-c", "s2twp", "-i", f, "-o", f])
+        print("🔁 已簡轉繁（opencc）")
+
+
+def add_music(video, outdir):
+    songs = [f for e in AUDIO_EXTS for f in glob.glob(os.path.join(MUSIC_DIR, f"*.{e}"))]
+    if not songs:
+        print("⚠️ music 資料夾沒有音樂檔，略過配樂。（見《免費音樂授權對照表.md》）")
+        return
+    music = random.choice(songs)
+    out_mp4 = os.path.join(outdir, f"{base_of(video)}_含背景音樂.mp4")
+    print(f"🎵 配背景音樂：{os.path.basename(music)}")
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", video, "-stream_loop", "-1", "-i", music,
+            "-filter_complex",
+            f"[1:a]volume={MUSIC_VOLUME}[bg];"
+            f"[0:a][bg]amix=inputs=2:duration=first:dropout_transition=0[a]",
+            "-map", "0:v", "-map", "[a]",
+            "-c:v", "copy", "-shortest", out_mp4,
+        ]
+    )
+
+
+def read_text(path):
+    """讀出純文字；.srt/.vtt 會自動去掉時間軸與編號。"""
+    raw = open(path, encoding="utf-8", errors="ignore").read()
+    if ext_of(path) in ("srt", "vtt"):
+        out = []
+        for ln in raw.splitlines():
+            ln = ln.strip()
+            if not ln or ln.isdigit() or "-->" in ln or ln.upper() == "WEBVTT":
+                continue
+            out.append(ln)
+        return " ".join(out)
+    return raw
+
+
+def find_transcript(outdir, base):
+    for e in TEXT_EXTS:
+        p = os.path.join(outdir, f"{base}.{e}")
+        if os.path.isfile(p):
+            return p
+    hits = [f for f in glob.glob(os.path.join(outdir, f"{base}.*")) if ext_of(f) in TEXT_EXTS]
+    return hits[0] if hits else None
+
+
+def summarize_text(text):
+    """用本地 Ollama LLM 產生繁中摘要（資料不外流）。"""
+    need("ollama", "摘要功能需要 Ollama（本地 LLM）。安裝方式見《安裝說明》。")
+    prompt = (
+        "你是專業的中文內容編輯。請閱讀下面這份逐字稿，用「繁體中文」輸出，格式如下：\n\n"
+        "【一句話重點】\n（用一句話說完整支在講什麼）\n\n"
+        "【關鍵重點】\n- 條列 3～5 點\n\n"
+        "【可直接發文的摘要】\n（100 字內，口語、適合貼 FB / IG）\n\n"
+        "----- 逐字稿開始 -----\n"
+        f"{text}\n"
+        "----- 逐字稿結束 -----\n"
+    )
+    print(f"🧠 用本地 LLM（{SUMMARY_MODEL}）生摘要中…（第一次載模型會久一點）")
+    r = subprocess.run(
+        ["ollama", "run", SUMMARY_MODEL],
+        input=prompt, text=True, capture_output=True,
+    )
+    if r.returncode != 0:
+        print("❌ 摘要失敗：", (r.stderr or "").strip()[:300])
+        print(f"   請先在終端機跑：ollama pull {SUMMARY_MODEL}")
+        return ""
+    return r.stdout.strip()
+
+
+def maybe_summarize(outdir, base):
+    """轉完逐字稿後，若有裝 Ollama 就問要不要順便生摘要。"""
+    if shutil.which("ollama") is None:
+        return
+    if ask("要順便生摘要嗎？(y/n，直接 Enter = n)：").lower() not in ("y", "yes"):
+        return
+    tpath = find_transcript(outdir, base)
+    if not tpath:
+        print("⚠️ 找不到逐字稿，略過摘要。")
+        return
+    s = summarize_text(read_text(tpath))
+    if s:
+        out = os.path.join(outdir, f"{base}_摘要.txt")
+        open(out, "w", encoding="utf-8").write(s)
+        print(f"\n🧾 摘要：\n{s}\n（已存檔：{out}）")
+
+
+# ---------- 四種模式 ----------
+def mode_video(preset):
+    need("whisper")
+    need("ffmpeg")
+    inp = preset or ask("把影片拖進來，或貼上網址，按 Enter：\n> ")
+    inp = download_if_url(inp)
+    if not os.path.isfile(inp):
+        print(f"❌ 找不到檔案：{inp}")
+        return
+    outdir = outdir_for(inp)
+    transcribe(inp, outdir)
+    if ask("要配背景音樂嗎？(y/n，直接 Enter = y)：").lower() in ("", "y", "yes"):
+        add_music(inp, outdir)
+    maybe_summarize(outdir, base_of(inp))
+    print(f"\n✅ 完成！輸出在：{outdir}")
+    open_folder(outdir)
+
+
+def mode_audio(preset):
+    need("whisper")
+    inp = preset or ask(
+        "把語音/音訊檔拖進來（mp3/m4a/wav/aac/flac/ogg/opus… 都行），按 Enter：\n> "
+    )
+    if inp.lower().startswith("http"):
+        inp = download_if_url(inp)
+    if not os.path.isfile(inp):
+        print(f"❌ 找不到檔案：{inp}")
+        return
+    outdir = outdir_for(inp)
+    transcribe(inp, outdir)
+    maybe_summarize(outdir, base_of(inp))
+    print(f"\n✅ 完成！純逐字稿在：{outdir}")
+    open_folder(outdir)
+
+
+def mode_batch(preset):
+    need("whisper")
+    folder = preset or ask("把「整個資料夾」拖進來，按 Enter：\n> ")
+    if not os.path.isdir(folder):
+        print(f"❌ 這不是資料夾：{folder}")
+        return
+    exts = AUDIO_EXTS + VIDEO_EXTS
+    files = set()
+    for e in exts:
+        files.update(glob.glob(os.path.join(folder, f"*.{e}")))
+        files.update(glob.glob(os.path.join(folder, f"*.{e.upper()}")))
+    files = sorted(files)
+    if not files:
+        print("❌ 資料夾裡沒找到音訊/影片檔。")
+        return
+    outdir = os.path.join(folder, "逐字稿輸出")
+    print(f"共 {len(files)} 個檔案，開始批次轉…")
+    for i, f in enumerate(files, 1):
+        print(f"\n[{i}/{len(files)}] {os.path.basename(f)}")
+        try:
+            transcribe(f, outdir)
+        except subprocess.CalledProcessError:
+            print(f"⚠️ 跳過（失敗）：{os.path.basename(f)}")
+    print(f"\n✅ 批次完成！全部逐字稿在：{outdir}")
+    open_folder(outdir)
+
+
+def mode_summary(preset):
+    inp = preset or ask(
+        "把 逐字稿(.txt/.srt) 或 語音/影片 拖進來，按 Enter：\n> "
+    )
+    if inp.lower().startswith("http"):
+        inp = download_if_url(inp)
+    if not os.path.isfile(inp):
+        print(f"❌ 找不到檔案：{inp}")
+        return
+
+    if ext_of(inp) in TEXT_EXTS:          # 直接給逐字稿
+        outdir = outdir_for(inp)
+        os.makedirs(outdir, exist_ok=True)
+        text = read_text(inp)
+    else:                                 # 給語音/影片 → 先轉再摘要
+        need("whisper")
+        outdir = outdir_for(inp)
+        transcribe(inp, outdir, fmt="txt")
+        tpath = find_transcript(outdir, base_of(inp))
+        if not tpath:
+            print("❌ 轉逐字稿失敗，無法摘要。")
+            return
+        text = read_text(tpath)
+
+    s = summarize_text(text)
+    if s:
+        out = os.path.join(outdir, f"{base_of(inp)}_摘要.txt")
+        open(out, "w", encoding="utf-8").write(s)
+        print(f"\n🧾 摘要：\n{s}")
+        print(f"\n✅ 完成！摘要已存：{out}")
+        open_folder(outdir)
+
+
+# ---------- 主選單 ----------
+def main():
+    preset = clean(sys.argv[1]) if len(sys.argv) > 1 else ""
+
+    print("=" * 48)
+    print("       影音轉文字工具   🎬🎙️ → 📝")
+    print("=" * 48)
+
+    if preset:
+        e = ext_of(preset)
+        if os.path.isdir(preset):
+            hint = "（偵測到資料夾，建議選 3）"
+        elif e in TEXT_EXTS:
+            hint = "（偵測到逐字稿，建議選 4 做摘要）"
+        elif e in AUDIO_EXTS:
+            hint = "（偵測到音訊檔，建議選 2）"
+        elif e in VIDEO_EXTS:
+            hint = "（偵測到影片檔，可選 1 或 2）"
+        else:
+            hint = ""
+        print(f"已帶入：{preset} {hint}")
+
+    print(
+        """
+請選擇要做什麼：
+  1) 影片 → 逐字稿 +（可選）背景音樂           ← 做內容
+  2) 語音/音訊 → 純逐字稿（各種副檔名都行）      ← 只要文字稿
+  3) 批次：整個資料夾一次全轉逐字稿
+  4) 逐字稿/語音/影片 → 摘要 summary（本地，資料不外流）
+  0) 離開
+"""
+    )
+    choice = ask("輸入數字後按 Enter：")
+
+    is_dir = os.path.isdir(preset) if preset else False
+    if choice == "1":
+        mode_video("" if is_dir else preset)
+    elif choice == "2":
+        mode_audio("" if is_dir else preset)
+    elif choice == "3":
+        mode_batch(preset if is_dir else "")
+    elif choice == "4":
+        mode_summary("" if is_dir else preset)
+    else:
+        print("掰掰～")
+        return
+
+    input("\n按 Enter 關閉…")
+
+
+if __name__ == "__main__":
+    main()

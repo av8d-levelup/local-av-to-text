@@ -1,0 +1,7 @@
+# 統一換行，避免跨平台點兩下就壞
+*.py       text eol=lf
+*.command  text eol=lf
+*.sh       text eol=lf
+*.md       text eol=lf
+*.txt      text eol=lf
+*.bat      text eol=crlf

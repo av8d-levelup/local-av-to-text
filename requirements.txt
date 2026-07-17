@@ -1,0 +1,8 @@
+# Python 套件（用 pip 安裝）
+openai-whisper
+
+# 註：以下不是 pip 套件，請用系統套件管理器安裝（見 安裝說明_Mac與Windows.md）
+#   ffmpeg   → brew install ffmpeg  /  winget install Gyan.FFmpeg
+#   yt-dlp   → brew install yt-dlp  /  winget install yt-dlp.yt-dlp   （選用）
+#   ollama   → brew install ollama  /  winget install Ollama.Ollama   （選用，摘要功能）
+#   opencc   → brew install opencc                                    （選用，簡轉繁）
