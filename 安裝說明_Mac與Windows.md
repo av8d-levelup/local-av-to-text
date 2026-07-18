@@ -31,7 +31,7 @@ brew install yt-dlp opencc
 
 # 4) 選裝：摘要功能（本地 LLM）
 brew install ollama
-ollama pull qwen2.5:7b      # 電腦記憶體小改用 qwen2.5:3b
+ollama pull gemma3:4b      # 電腦記憶體小改用 gemma3:1b
 ```
 
 **使用**：點兩下 `點我開始_Mac.command` → 終端機打開後，**選 1/2/3/4**，
@@ -59,7 +59,7 @@ winget install -e --id yt-dlp.yt-dlp
 
 # 4) 選裝：摘要功能（本地 LLM）
 winget install -e --id Ollama.Ollama
-ollama pull qwen2.5:7b      # 電腦記憶體小改用 qwen2.5:3b
+ollama pull gemma3:4b      # 電腦記憶體小改用 gemma3:1b
 ```
 
 **使用**：把檔案**拖到** `點我開始_Windows.bat` 上放開；或點兩下再照選單操作。
@@ -99,7 +99,7 @@ MODEL = "turbo"              # 慢電腦改 small / medium
 LANG = "zh"                  # 英文影片改 en
 OUTPUT_FORMAT = "srt"        # 要純文字稿改 txt；全都要改 all
 MUSIC_VOLUME = "0.15"        # 音樂太大聲就調小
-SUMMARY_MODEL = "qwen2.5:7b" # 摘要模型；小電腦改 qwen2.5:3b
+SUMMARY_MODEL = "gemma3:4b" # 摘要模型；小電腦改 gemma3:1b
 ```
 
 ---
@@ -113,11 +113,11 @@ SUMMARY_MODEL = "qwen2.5:7b" # 摘要模型；小電腦改 qwen2.5:3b
 → 裝 `opencc`（見上）會自動簡轉繁；不裝也已用提示詞盡量產繁體。
 
 **Q：摘要（選項 4）說找不到 ollama / 連不上？**
-→ 先確認裝了 Ollama 並 `ollama pull qwen2.5:7b`。
+→ 先確認裝了 Ollama 並 `ollama pull gemma3:4b`。
 　Mac 若連不上，另開一個終端機跑 `ollama serve` 讓它在背景跑。
 
 **Q：摘要很慢 / 記憶體不夠？**
-→ 把 `SUMMARY_MODEL` 改成 `qwen2.5:3b`（小很多）。
+→ 把 `SUMMARY_MODEL` 改成 `gemma3:1b`（小很多）。
 
 **Q：可以轉線上影片嗎？**
 → 可貼網址，但**只限你自己的、或有授權的影片**。抓別人的再利用＝侵權。

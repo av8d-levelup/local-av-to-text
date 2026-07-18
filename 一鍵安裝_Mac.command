@@ -35,9 +35,9 @@ brew install yt-dlp opencc
 
 # 4) 選裝：摘要（本地 LLM）
 echo ""
-echo "→ 安裝 Ollama 並下載摘要模型 …（選裝，約 4~5GB）"
+echo "→ 安裝 Ollama 並下載摘要模型 gemma3:4b（Google）…（選裝，約 3GB）"
 brew install ollama
-ollama pull qwen2.5:7b || echo "（模型稍後可自行執行：ollama pull qwen2.5:7b）"
+ollama pull gemma3:4b || echo "（模型稍後可自行執行：ollama pull gemma3:4b）"
 
 echo ""
 echo "================================================"

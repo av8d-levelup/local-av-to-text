@@ -24,7 +24,7 @@ MODEL = "turbo"              # 轉文字模型：turbo(推薦) / medium / small 
 LANG = "zh"                  # 語言：zh 中文 / en 英文
 OUTPUT_FORMAT = "srt"        # 輸出：srt(字幕) / txt(純文字) / vtt / all
 MUSIC_VOLUME = "0.15"        # 背景音樂音量 0~1（蓋在原聲底下）
-SUMMARY_MODEL = "qwen2.5:7b" # 摘要用的本地 LLM（需先裝 Ollama 並 pull 這個模型）
+SUMMARY_MODEL = "gemma3:4b" # 摘要用的本地 LLM（需先裝 Ollama 並 pull 這個模型）
 # ============================================
 
 AUDIO_EXTS = ("mp3", "m4a", "wav", "aac", "flac", "ogg", "opus",
@@ -318,11 +318,11 @@ def check_system():
     print("🔎 規格自檢")
     ram = get_ram_gb()
     if ram >= 16:
-        note = "✅ 充足（turbo + qwen2.5:7b 都 OK）"
+        note = "✅ 充足（turbo OK；摘要可升級 gemma3:12b 更好）"
     elif ram >= 8:
-        note = "✅ 夠用（轉文字順；摘要建議 qwen2.5:3b）"
+        note = "✅ 夠用（轉文字順；摘要用預設 gemma3:4b）"
     elif ram > 0:
-        note = "⚠️ 偏低 → 轉文字把 MODEL 改 small/medium；摘要用 qwen2.5:3b"
+        note = "⚠️ 偏低 → 轉文字把 MODEL 改 small/medium；摘要用 gemma3:1b"
     else:
         note = ""
     if ram > 0:

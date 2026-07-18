@@ -50,7 +50,7 @@
 - [**openai-whisper**](https://github.com/openai/whisper) — 語音轉文字（MIT License）
 - [**ffmpeg**](https://ffmpeg.org/) — 音視訊處理（LGPL / GPL）
 - [**yt-dlp**](https://github.com/yt-dlp/yt-dlp) — 影片下載（Unlicense）
-- [**Ollama**](https://ollama.com/) + [**Qwen2.5**](https://github.com/QwenLM/Qwen2.5) — 本地 LLM 摘要
+- [**Ollama**](https://ollama.com/) + [**Gemma 3**](https://ai.google.dev/gemma)（Google）— 本地 LLM 摘要
 - [**OpenCC**](https://github.com/BYVoid/OpenCC) — 簡繁轉換（選用）
 
 > 本專案**沒有**打包上述工具的程式碼，只是在你本機**呼叫**它們；它們各自的授權歸原作者。

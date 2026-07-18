@@ -29,7 +29,7 @@ where python >nul 2>nul
 if %errorlevel%==0 (
   echo → 安裝 openai-whisper ...
   python -m pip install -U openai-whisper
-  where ollama >nul 2>nul && ( echo → 下載摘要模型 qwen2.5:7b ... & ollama pull qwen2.5:7b )
+  where ollama >nul 2>nul && ( echo → 下載摘要模型 gemma3:4b ... & ollama pull gemma3:4b )
   echo.
   echo ================================================
   echo [OK] 全部裝好了！點兩下「點我開始_Windows.bat」開始用。
