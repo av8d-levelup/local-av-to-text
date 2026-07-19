@@ -173,18 +173,41 @@ def find_transcript(outdir, base):
     return hits[0] if hits else None
 
 
-def summarize_text(text):
-    """用本地 Ollama LLM 產生繁中摘要（資料不外流）。"""
+def ask_style():
+    """問要哪種摘要。回傳 'brief' 或 'detail'。"""
+    print("\n要哪種摘要？")
+    print("  1) 重點摘要（預設）── 一句話重點＋條列＋可發文短摘要")
+    print("  2) 詳細摘要 ── 依主題分段整理，保留細節/數據，適合會議記錄、課程筆記")
+    return "detail" if ask("輸入 1 或 2（直接 Enter = 1）：") == "2" else "brief"
+
+
+def summarize_text(text, style="brief"):
+    """用本地 Ollama LLM 產生繁中摘要（資料不外流）。style: brief 重點 / detail 詳細。"""
     need("ollama", "摘要功能需要 Ollama（本地 LLM）。安裝方式見《安裝說明》。")
-    prompt = (
-        "你是專業的中文內容編輯。請閱讀下面這份逐字稿，用「繁體中文」輸出，格式如下：\n\n"
-        "【一句話重點】\n（用一句話說完整支在講什麼）\n\n"
-        "【關鍵重點】\n- 條列 3～5 點\n\n"
-        "【可直接發文的摘要】\n（100 字內，口語、適合貼 FB / IG）\n\n"
-        "----- 逐字稿開始 -----\n"
-        f"{text}\n"
-        "----- 逐字稿結束 -----\n"
-    )
+    if style == "detail":
+        prompt = (
+            "你是專業的中文會議記錄與內容整理專家。請閱讀下面這份逐字稿，"
+            "用「繁體中文」輸出詳細整理，格式如下：\n\n"
+            "【主題總覽】\n（2～3 句話說明整份內容在講什麼）\n\n"
+            "【詳細整理】\n（依主題分成小節，每節有小標題；保留重要細節、數字、"
+            "人名、地名、結論與理由。寧可詳細，不要遺漏；"
+            "內容中沒出現的資訊（例如年份）不要自行推測補上。）\n\n"
+            "【重要數據與事實】\n- 條列內容中出現的具體數字、日期、名稱\n\n"
+            "【待辦與行動項目】\n- 條列有提到的下一步（沒有就寫「無」）\n\n"
+            "----- 逐字稿開始 -----\n"
+            f"{text}\n"
+            "----- 逐字稿結束 -----\n"
+        )
+    else:
+        prompt = (
+            "你是專業的中文內容編輯。請閱讀下面這份逐字稿，用「繁體中文」輸出，格式如下：\n\n"
+            "【一句話重點】\n（用一句話說完整支在講什麼）\n\n"
+            "【關鍵重點】\n- 條列 3～5 點\n\n"
+            "【可直接發文的摘要】\n（100 字內，口語、適合貼 FB / IG）\n\n"
+            "----- 逐字稿開始 -----\n"
+            f"{text}\n"
+            "----- 逐字稿結束 -----\n"
+        )
     print(f"🧠 用本地 LLM（{SUMMARY_MODEL}）生摘要中…（第一次載模型會久一點）")
     r = subprocess.run(
         ["ollama", "run", SUMMARY_MODEL],
@@ -207,9 +230,11 @@ def maybe_summarize(outdir, base):
     if not tpath:
         print("⚠️ 找不到逐字稿，略過摘要。")
         return
-    s = summarize_text(read_text(tpath))
+    style = ask_style()
+    s = summarize_text(read_text(tpath), style)
     if s:
-        out = os.path.join(outdir, f"{base}_摘要.txt")
+        name = "詳細摘要" if style == "detail" else "摘要"
+        out = os.path.join(outdir, f"{base}_{name}.txt")
         open(out, "w", encoding="utf-8").write(s)
         print(f"\n🧾 摘要：\n{s}\n（已存檔：{out}）")
 
@@ -292,6 +317,8 @@ def mode_summary(preset):
         print("   （.doc 舊格式或 .pdf 請先另存成 .docx 或 .txt）")
         return
 
+    style = ask_style()  # 先問樣式，之後轉錄再久也不用等人按鍵
+
     if e in TEXT_EXTS:                    # 直接給逐字稿
         outdir = outdir_for(inp)
         os.makedirs(outdir, exist_ok=True)
@@ -313,9 +340,10 @@ def mode_summary(preset):
             return
         text = read_text(tpath)
 
-    s = summarize_text(text)
+    s = summarize_text(text, style)
     if s:
-        out = os.path.join(outdir, f"{base_of(inp)}_摘要.txt")
+        name = "詳細摘要" if style == "detail" else "摘要"
+        out = os.path.join(outdir, f"{base_of(inp)}_{name}.txt")
         open(out, "w", encoding="utf-8").write(s)
         print(f"\n🧾 摘要：\n{s}")
         print(f"\n✅ 完成！摘要已存：{out}")
