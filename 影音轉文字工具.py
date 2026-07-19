@@ -13,6 +13,7 @@
 （其實只要 ffmpeg 讀得到的都行，whisper 會自動處理）
 """
 import os
+import re
 import sys
 import glob
 import random
@@ -46,7 +47,12 @@ def need(tool, tip=""):
 
 
 def clean(s):
-    return s.strip().strip('"').strip("'").strip()
+    s = s.strip().strip('"').strip("'").strip()
+    # Mac/Linux 終端機拖曳會把空格等字元跳脫成「\ 」，這裡還原
+    # （Windows 路徑本來就用反斜線，不做這個處理）
+    if not sys.platform.startswith("win") and "\\" in s:
+        s = re.sub(r"\\(.)", r"\1", s)
+    return s
 
 
 def ext_of(p):
