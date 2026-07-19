@@ -33,6 +33,7 @@ AUDIO_EXTS = ("mp3", "m4a", "wav", "aac", "flac", "ogg", "opus",
 VIDEO_EXTS = ("mp4", "mov", "mkv", "avi", "webm", "m4v", "flv",
               "wmv", "mpg", "mpeg", "ts", "3gp")
 TEXT_EXTS = ("txt", "srt", "vtt")
+DOC_EXTS = ("docx",)  # Word 檔（摘要模式支援）
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUSIC_DIR = os.path.join(HERE, "music")
@@ -110,10 +111,13 @@ def transcribe(path, outdir, fmt=None):
         check=True,
     )
     if shutil.which("opencc"):  # 有裝就自動簡轉繁
+        done = 0
         for f in glob.glob(os.path.join(outdir, "*")):
             if ext_of(f) in TEXT_EXTS:
                 subprocess.run(["opencc", "-c", "s2twp", "-i", f, "-o", f])
-        print("🔁 已簡轉繁（opencc）")
+                done += 1
+        if done:
+            print("🔁 已簡轉繁（opencc）")
 
 
 def add_music(video, outdir):
@@ -134,6 +138,16 @@ def add_music(video, outdir):
             "-c:v", "copy", "-shortest", out_mp4,
         ]
     )
+
+
+def read_docx(path):
+    """讀出 Word (.docx) 的純文字（.docx 其實是 zip，直接解出內文，不需額外套件）。"""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        xml = z.read("word/document.xml").decode("utf-8", "ignore")
+    xml = xml.replace("</w:p>", "\n")
+    text = re.sub(r"<[^>]+>", "", xml)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def read_text(path):
@@ -264,7 +278,7 @@ def mode_batch(preset):
 
 def mode_summary(preset):
     inp = preset or ask(
-        "把 逐字稿(.txt/.srt) 或 語音/影片 拖進來，按 Enter：\n> "
+        "把 逐字稿(.txt/.srt)、Word(.docx) 或 語音/影片 拖進來，按 Enter：\n> "
     )
     if inp.lower().startswith("http"):
         inp = download_if_url(inp)
@@ -272,10 +286,23 @@ def mode_summary(preset):
         print(f"❌ 找不到檔案：{inp}")
         return
 
-    if ext_of(inp) in TEXT_EXTS:          # 直接給逐字稿
+    e = ext_of(inp)
+    if e not in TEXT_EXTS + DOC_EXTS + AUDIO_EXTS + VIDEO_EXTS:
+        print(f"❌ 不支援 .{e} 檔。摘要吃：逐字稿(.txt/.srt/.vtt)、Word(.docx)、或音檔/影片。")
+        print("   （.doc 舊格式或 .pdf 請先另存成 .docx 或 .txt）")
+        return
+
+    if e in TEXT_EXTS:                    # 直接給逐字稿
         outdir = outdir_for(inp)
         os.makedirs(outdir, exist_ok=True)
         text = read_text(inp)
+    elif e in DOC_EXTS:                   # Word 檔 → 直接抽文字
+        outdir = outdir_for(inp)
+        os.makedirs(outdir, exist_ok=True)
+        text = read_docx(inp)
+        if not text:
+            print("❌ 這個 Word 檔讀不到文字內容。")
+            return
     else:                                 # 給語音/影片 → 先轉再摘要
         need("whisper")
         outdir = outdir_for(inp)
@@ -356,8 +383,8 @@ def main():
         e = ext_of(preset)
         if os.path.isdir(preset):
             hint = "（偵測到資料夾，建議選 3）"
-        elif e in TEXT_EXTS:
-            hint = "（偵測到逐字稿，建議選 4 做摘要）"
+        elif e in TEXT_EXTS + DOC_EXTS:
+            hint = "（偵測到文件/逐字稿，建議選 4 做摘要）"
         elif e in AUDIO_EXTS:
             hint = "（偵測到音訊檔，建議選 2）"
         elif e in VIDEO_EXTS:
@@ -372,7 +399,7 @@ def main():
   1) 影片 → 逐字稿 +（可選）背景音樂           ← 做內容
   2) 語音/音訊 → 純逐字稿（各種副檔名都行）      ← 只要文字稿
   3) 批次：整個資料夾一次全轉逐字稿
-  4) 逐字稿/語音/影片 → 摘要 summary（本地，資料不外流）
+  4) 逐字稿/Word/語音/影片 → 摘要 summary（本地，資料不外流）
   0) 離開
 """
     )
