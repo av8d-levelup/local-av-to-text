@@ -104,6 +104,18 @@ SUMMARY_MODEL = "gemma3:4b" # 摘要模型；小電腦改 gemma3:1b
 
 ---
 
+## 🔄 已經裝過舊版？三步更新（不用重裝任何程式）
+
+1. **重新下載最新版**：GitHub 點綠色 `Code` → `Download ZIP`（或跟羅達拿最新 zip）
+2. **解壓縮成新資料夾**，把「舊資料夾 `music/` 裡你自己放的音樂」拖進新資料夾的 `music/`
+3. **以後都用新資料夾**，舊資料夾可整個刪掉
+
+> - whisper / ffmpeg / Ollama 這些程式**都不用重裝**，模型也不用重新下載。
+> - 舊版摘要用的是 qwen 模型，新版改用 **Google Gemma**：跑 `ollama pull gemma3:4b` 下載新模型；
+>   想釋放空間可再跑 `ollama rm qwen2.5:7b` 把舊的刪掉。
+
+---
+
 ## ❓常見問題
 
 **Q：`turbo is not a valid model`？**
