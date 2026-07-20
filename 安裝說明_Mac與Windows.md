@@ -132,6 +132,11 @@ SUMMARY_MODEL = "gemma3:4b" # 摘要模型；小電腦改 gemma3:1b
 **Q：摘要很慢 / 記憶體不夠？**
 → 把 `SUMMARY_MODEL` 改成 `gemma3:1b`（小很多）。
 
+**Q：Windows 點 .bat 出現 `'chcp' 不是內部或外部命令` 或亂碼 `Invalid argument`？**
+→ 舊版啟動檔的 bug（少數電腦的 PATH 設定會觸發），**下載最新版就修好了**。
+　急用的話：在工具資料夾按 Shift+右鍵 →「在此處開啟 PowerShell」→ 輸入
+　`python .\影音轉文字工具.py` 直接跑。
+
 **Q：可以轉線上影片嗎？**
 → 可貼網址，但**只限你自己的、或有授權的影片**。抓別人的再利用＝侵權。
 

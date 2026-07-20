@@ -1,5 +1,5 @@
 @echo off
-chcp 65001 >nul
+%SystemRoot%\System32\chcp.com 65001 >nul 2>nul || chcp 65001 >nul 2>nul
 title 影音轉文字工具 — 一鍵安裝
 REM ============================================================
 REM  影音轉文字工具 — 一鍵安裝（Windows 10/11）
