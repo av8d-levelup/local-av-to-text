@@ -212,6 +212,7 @@ def summarize_text(text, style="brief"):
     r = subprocess.run(
         ["ollama", "run", SUMMARY_MODEL],
         input=prompt, text=True, capture_output=True,
+        encoding="utf-8", errors="replace",  # Windows 預設是 Big5，必須固定 UTF-8 否則摘要回來會爆
     )
     if r.returncode != 0:
         print("❌ 摘要失敗：", (r.stderr or "").strip()[:300])
