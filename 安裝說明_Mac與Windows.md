@@ -117,6 +117,50 @@ SUMMARY_MODEL = "gemma3:4b" # 摘要模型；小電腦改 gemma3:1b
 
 ---
 
+## 🗑 想解除安裝？（完整移除教學）
+
+這套工具**沒有偷藏任何東西**，就三個地方：工具資料夾、幾個開源程式、模型快取。照下面做就 100% 乾淨。
+
+### 🍎 Mac
+
+```bash
+# 1) 刪工具資料夾（連同你的逐字稿輸出，記得先備份要留的）
+#    → 直接把整個資料夾拖到垃圾桶即可
+
+# 2) 刪 whisper 模型快取（約 1.5GB）
+rm -rf ~/.cache/whisper
+
+# 3) 移除程式（只刪這套工具專用的）
+brew uninstall openai-whisper yt-dlp opencc
+
+# 4) 有裝摘要功能才需要：停掉 Ollama 並刪模型（模型佔好幾 GB）
+brew services stop ollama
+brew uninstall ollama
+rm -rf ~/.ollama
+```
+
+### 🪟 Windows
+
+```powershell
+# 1) 刪工具資料夾 → 直接資源回收桶
+
+# 2) 刪 whisper 模型快取（約 1.5GB）
+rd /s /q "%USERPROFILE%\.cache\whisper"
+
+# 3) 移除程式
+pip uninstall openai-whisper
+winget uninstall yt-dlp.yt-dlp
+
+# 4) 有裝摘要功能才需要：移除 Ollama 並刪模型
+winget uninstall Ollama.Ollama
+rd /s /q "%USERPROFILE%\.ollama"
+```
+
+> ⚠️ **ffmpeg 和 Python 建議留著**：很多其他軟體也會用到它們，移除可能影響別的程式。
+> 真的確定沒別的東西在用，再跑 `brew uninstall ffmpeg python` / `winget uninstall Gyan.FFmpeg Python.Python.3.12`。
+
+---
+
 ## ❓常見問題
 
 **Q：`turbo is not a valid model`？**
