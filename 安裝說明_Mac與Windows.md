@@ -64,8 +64,8 @@ ollama pull gemma3:4b      # 電腦記憶體小改用 gemma3:1b
 
 **使用**：把檔案**拖到** `點我開始_Windows.bat` 上放開；或點兩下再照選單操作。
 
-> 💡 Windows 若沒有獨立顯卡（NVIDIA），whisper 會用 CPU 跑、**較慢**。
-> 可把設定區的 `MODEL` 改成 `small` / `medium` 換速度。
+> 💡 Windows 上 whisper 一律用 CPU 跑（pip 版本就是如此），所以工具**預設自動選用輕量的 `small` 模型**，
+> 速度可接受、中文夠用。想更準可把設定區 `MODEL` 改 `medium`（較慢）。
 
 ---
 
@@ -96,7 +96,7 @@ ollama --version      # 有裝摘要功能才需要
 ## ⚙️ 想調整？改 `影音轉文字工具.py` 最上面的「設定區」
 
 ```python
-MODEL = "turbo"              # 慢電腦改 small / medium
+MODEL = "auto"               # auto：Mac 用 turbo、Windows 用 small；可手動改 turbo/medium/small
 LANG = "zh"                  # 英文影片改 en
 OUTPUT_FORMAT = "srt"        # 要純文字稿改 txt；全都要改 all
 MUSIC_VOLUME = "0.15"        # 音樂太大聲就調小

@@ -21,7 +21,7 @@ import shutil
 import subprocess
 
 # ============ 設定區（可自行修改）============
-MODEL = "turbo"              # 轉文字模型：turbo(推薦) / medium / small / large-v3
+MODEL = "auto"               # auto：Mac 用 turbo、Windows 用 small（CPU 跑得動）；可手動改 turbo/medium/small/large-v3
 LANG = "zh"                  # 語言：zh 中文 / en 英文
 OUTPUT_FORMAT = "srt"        # 輸出：srt(字幕) / txt(純文字) / vtt / all
 MUSIC_VOLUME = "0.15"        # 背景音樂音量 0~1（蓋在原聲底下）
@@ -96,16 +96,24 @@ def download_if_url(inp):
 
 
 # ---------- 核心步驟 ----------
+def resolve_model():
+    """MODEL=auto 時：Mac 用 turbo（M 晶片跑得快）、Windows 用 small（pip 版 whisper 只會用 CPU）。"""
+    if MODEL != "auto":
+        return MODEL
+    return "small" if sys.platform.startswith("win") else "turbo"
+
+
 def transcribe(path, outdir, fmt=None):
     os.makedirs(outdir, exist_ok=True)
-    print(f"\n📝 轉逐字稿：{os.path.basename(path)}（第一次會下載模型，請耐心等）")
-    if sys.platform.startswith("win") and shutil.which("nvidia-smi") is None:
-        print("   ℹ️ 你的電腦用 CPU 跑：速度較慢是正常的；過程若出現「FP16 is not supported」")
+    m = resolve_model()
+    print(f"\n📝 轉逐字稿：{os.path.basename(path)}（模型：{m}；第一次會下載模型，請耐心等）")
+    if sys.platform.startswith("win"):
+        print("   ℹ️ Windows 用 CPU 跑：速度較慢是正常的；過程若出現「FP16 is not supported」")
         print("      警告也是正常訊息、不是錯誤。畫面持續有新字幕行跳出 = 還在工作，別關視窗。")
     subprocess.run(
         [
             "whisper", path,
-            "--model", MODEL,
+            "--model", m,
             "--language", LANG,
             "--initial_prompt", "以下是繁體中文的內容。",
             "--output_format", fmt or OUTPUT_FORMAT,
@@ -399,8 +407,9 @@ def check_system():
         print("   ❗ whisper / ffmpeg 是必裝，缺了請先跑「一鍵安裝」或看《安裝說明》。")
     if shutil.which("ollama") is None:
         print("   ℹ️ 沒裝 Ollama → 選項 4（摘要）不可用；1/2/3 轉文字不受影響。")
-    if sys.platform.startswith("win") and shutil.which("nvidia-smi") is None:
-        print("   ℹ️ 無 NVIDIA 顯卡 → 用 CPU 轉檔（較慢）。長影片建議把設定區 MODEL 改成 small。")
+    if sys.platform.startswith("win"):
+        print(f"   ℹ️ Windows 用 CPU 轉檔，已自動選用輕量模型（目前：{resolve_model()}）。"
+              "想更準可把設定區 MODEL 改 medium（較慢）。")
     print()
 
 
