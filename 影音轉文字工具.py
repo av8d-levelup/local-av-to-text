@@ -99,6 +99,9 @@ def download_if_url(inp):
 def transcribe(path, outdir, fmt=None):
     os.makedirs(outdir, exist_ok=True)
     print(f"\n📝 轉逐字稿：{os.path.basename(path)}（第一次會下載模型，請耐心等）")
+    if sys.platform.startswith("win") and shutil.which("nvidia-smi") is None:
+        print("   ℹ️ 你的電腦用 CPU 跑：速度較慢是正常的；過程若出現「FP16 is not supported」")
+        print("      警告也是正常訊息、不是錯誤。畫面持續有新字幕行跳出 = 還在工作，別關視窗。")
     subprocess.run(
         [
             "whisper", path,
@@ -396,6 +399,8 @@ def check_system():
         print("   ❗ whisper / ffmpeg 是必裝，缺了請先跑「一鍵安裝」或看《安裝說明》。")
     if shutil.which("ollama") is None:
         print("   ℹ️ 沒裝 Ollama → 選項 4（摘要）不可用；1/2/3 轉文字不受影響。")
+    if sys.platform.startswith("win") and shutil.which("nvidia-smi") is None:
+        print("   ℹ️ 無 NVIDIA 顯卡 → 用 CPU 轉檔（較慢）。長影片建議把設定區 MODEL 改成 small。")
     print()
 
 

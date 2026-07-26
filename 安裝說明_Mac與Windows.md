@@ -166,6 +166,15 @@ rd /s /q "%USERPROFILE%\.ollama"
 **Q：`turbo is not a valid model`？**
 → whisper 版本較舊。跑 `pip install -U openai-whisper`；或把 `MODEL` 改 `large-v3`。
 
+**Q：出現 `FP16 is not supported on CPU; using FP32 instead`？**
+→ **這不是錯誤！** 只是提示你的電腦沒有 NVIDIA 顯卡、whisper 改用 CPU 模式跑。
+　每台無獨顯的電腦都會顯示，放心等它跑完即可。
+
+**Q：轉到一半好像卡住／沒轉完？**
+→ CPU 跑 `turbo` 模型慢又吃記憶體（長影片尤其明顯）。把設定區 `MODEL` 改成 `small` 會快非常多。
+　判斷方法：畫面持續有新的字幕行跳出來＝還在工作，**不要關視窗**；
+　第一次執行要先下載 1.5GB 模型，也會看起來像卡住，屬正常。
+
 **Q：中文轉出來是簡體？**
 → 裝 `opencc`（見上）會自動簡轉繁；不裝也已用提示詞盡量產繁體。
 
